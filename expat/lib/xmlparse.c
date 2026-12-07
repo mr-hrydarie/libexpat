@@ -3895,6 +3895,23 @@ externalEntityContentProcessor(XML_Parser parser, const char *start,
   return result;
 }
 
+static enum XML_Status
+callExternalEntityRefHandler(XML_Parser parser, const XML_Char *context,
+                             ENTITY *entity) {
+  assert(parser != NULL);
+  // NOTE: `context` is non-NULL in case of an external entity
+  assert(entity != NULL);
+  assert(parser->m_externalEntityRefHandler != NULL);
+
+  beforeHandler(parser);
+  const int status = parser->m_externalEntityRefHandler(
+      parser->m_externalEntityRefHandlerArg, context, entity->base,
+      entity->systemId, entity->publicId);
+  afterHandler(parser);
+
+  return status;
+}
+
 static enum XML_Error
 doContent(XML_Parser parser, int startTagLevel, const ENCODING *enc,
           const char *s, const char *end, const char **nextPtr,
@@ -4046,11 +4063,8 @@ doContent(XML_Parser parser, int startTagLevel, const ENCODING *enc,
         entity->open = false;
         if (! context)
           return XML_ERROR_NO_MEMORY;
-        beforeHandler(parser);
-        const int status = parser->m_externalEntityRefHandler(
-            parser->m_externalEntityRefHandlerArg, context, entity->base,
-            entity->systemId, entity->publicId);
-        afterHandler(parser);
+        const int status
+            = callExternalEntityRefHandler(parser, context, entity);
         if (! status)
           return XML_ERROR_EXTERNAL_ENTITY_HANDLING;
         poolDiscard(&parser->m_tempPool);
@@ -6036,11 +6050,8 @@ doProlog(XML_Parser parser, const ENCODING *enc, const char *s, const char *end,
           if (parser->m_useForeignDTD)
             entity->base = parser->m_curBase;
           dtd->paramEntityRead = false;
-          beforeHandler(parser);
-          const int status = parser->m_externalEntityRefHandler(
-              parser->m_externalEntityRefHandlerArg, NULL, entity->base,
-              entity->systemId, entity->publicId);
-          afterHandler(parser);
+          const int status
+              = callExternalEntityRefHandler(parser, /*context=*/NULL, entity);
           if (! status)
             return XML_ERROR_EXTERNAL_ENTITY_HANDLING;
           if (dtd->paramEntityRead) {
@@ -6086,11 +6097,8 @@ doProlog(XML_Parser parser, const ENCODING *enc, const char *s, const char *end,
             return XML_ERROR_NO_MEMORY;
           entity->base = parser->m_curBase;
           dtd->paramEntityRead = false;
-          beforeHandler(parser);
-          const int status = parser->m_externalEntityRefHandler(
-              parser->m_externalEntityRefHandlerArg, NULL, entity->base,
-              entity->systemId, entity->publicId);
-          afterHandler(parser);
+          const int status
+              = callExternalEntityRefHandler(parser, /*context=*/NULL, entity);
           if (! status)
             return XML_ERROR_EXTERNAL_ENTITY_HANDLING;
           if (dtd->paramEntityRead) {
@@ -6724,11 +6732,8 @@ doProlog(XML_Parser parser, const ENCODING *enc, const char *s, const char *end,
           dtd->paramEntityRead = false;
           entity->open = true;
           entityTrackingOnOpen(parser, entity, __LINE__);
-          beforeHandler(parser);
-          const int status = parser->m_externalEntityRefHandler(
-              parser->m_externalEntityRefHandlerArg, NULL, entity->base,
-              entity->systemId, entity->publicId);
-          afterHandler(parser);
+          const int status
+              = callExternalEntityRefHandler(parser, /*context=*/NULL, entity);
           if (! status) {
             entityTrackingOnClose(parser, entity, __LINE__);
             entity->open = false;
@@ -7978,11 +7983,8 @@ storeEntityValue(XML_Parser parser, const ENCODING *enc,
             dtd->paramEntityRead = false;
             entity->open = true;
             entityTrackingOnOpen(parser, entity, __LINE__);
-            beforeHandler(parser);
-            const int status = parser->m_externalEntityRefHandler(
-                parser->m_externalEntityRefHandlerArg, NULL, entity->base,
-                entity->systemId, entity->publicId);
-            afterHandler(parser);
+            const int status = callExternalEntityRefHandler(
+                parser, /*context=*/NULL, entity);
             if (! status) {
               entityTrackingOnClose(parser, entity, __LINE__);
               entity->open = false;
